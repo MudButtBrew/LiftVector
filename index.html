@@ -1,21 +1,83 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101412"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><title>LiftVector</title><style>*{box-sizing:border-box}body{background:#101412;color:#e8ece9;font:16px system-ui;margin:0}main{max-width:850px;margin:auto;padding:20px}h1{color:#a6ef00;margin-bottom:0}small{color:#aeb8b0}section{background:#1b221e;border:1px solid #344038;border-radius:14px;padding:16px;margin:16px 0}button,select,input{font:inherit;color:inherit;background:#29352d;border:1px solid #536357;border-radius:8px;padding:10px;margin:4px}button{cursor:pointer}button.primary{background:#a6ef00;color:#101412;font-weight:bold}button:disabled{opacity:.4}video,canvas{width:100%;display:block}#stage{position:relative}#overlay{position:absolute;inset:0;height:100%;pointer-events:none}label{display:block;margin:8px 0}#seek{width:95%}p{line-height:1.5}output{display:block;white-space:pre-wrap}input[type=file]{display:block;width:100%;max-width:100%;min-width:0;margin:6px 0}input,select,button{max-width:100%}main{padding:14px}section{min-width:0;overflow-wrap:anywhere}h2{font-size:1.25rem}h3,h4{margin:.5em 0}.finding,.rep{padding:12px;border:1px solid #465344;border-radius:10px;margin:10px 0}.finding{border-left:4px solid #f6bf63}.muted{color:#b9c4bb;font-size:.9rem}progress{width:100%;accent-color:#a6ef00}.wide{width:100%;margin:0;padding:15px}.finding p,.rep p{margin:8px 0}textarea{width:100%;background:#101412;color:white;padding:10px;border-radius:8px}main{width:100%;min-width:0}section, label, #stage, #report{max-width:100%;min-width:0}label input:not([type=file]),label select{display:block;width:100%;margin:6px 0}button{white-space:normal;overflow-wrap:anywhere;max-width:100%;margin:4px 0}input[type=range]{max-width:100%;margin:8px 0}input[type=file]{width:100%;font-size:14px;padding:8px}video{height:auto}#overlay{height:100%}#overlay.selecting{pointer-events:auto;touch-action:manipulation}output,p,small{overflow-wrap:anywhere} @media(max-width:480px){main{padding:10px}section{padding:12px}#track,#mark,#pickAthlete{width:100%}} </style></head><body><main><h1>LiftVector</h1><small>1.0.5 • Squat analysis prototype</small><section><label>Athlete <input id="athlete" placeholder="Name or initials"></label><label>Load (lb) <input id="load" type="number" min="0"></label><details><summary>Advanced camera settings</summary><label>Camera view <select id="view"><option>Auto</option><option>Side</option><option>Front</option><option>Oblique</option></select></label></details><label>Record or import video <input id="file" type="file" accept="video/*"></label><label>Record with phone camera <input id="capture" type="file" accept="video/*" capture="environment"></label><small>Use a stationary camera, full body visible. Side view: camera perpendicular to lifter. Front view: camera centered. Obtain permission before recording.</small></section><section><div id="stage"><video id="video" playsinline controls preload="metadata"></video><canvas id="overlay"></canvas></div><input id="seek" type="range" min="0" max="1" step="0.001" value="0"><div><button id="back">− frame step</button><button id="forward">+ frame step</button><select id="fps"><option>30</option><option>60</option><option>120</option><option>240</option></select><select id="speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option><option value="0.125">⅛×</option></select></div><small>Frame steps are approximate, based on selected source FPS.</small><p><button class="primary" id="track">Enable AI pose tracking</button><button id="mark">Measure current frame</button></p><button id="pickAthlete">Select / reselect lifter</button><output id="identity">Automatic lifter selection during analysis. Manual selection is optional.</output><output id="status">Import a video to begin. AI model loads from the internet on first use.</output><output id="measure"></output></section><section id="automatic"><h2>Automatic squat analysis</h2><p>Scan the entire recording for potential technique faults. Best with a short clip of one to three squats.</p><button class="primary wide" id="analyze">Analyze Lift</button><button id="cancelAnalysis" hidden>Cancel analysis</button><progress id="progress" max="1" value="0" hidden></progress><p id="reportStatus" role="status" aria-live="polite">Record or import a squat video, then analyze the entire clip.</p><div id="report"></div><button id="downloadReport" disabled>Download current coaching report</button></section><section><h2>Manual coach review and saved history</h2><p>Capture bottom and early ascent frames from the same side view to compare torso angle and hip/shoulder rise. Measurements are 2D estimates, not competition rulings or diagnoses.</p><button id="bottom">Mark bottom</button><button id="ascent">Mark early ascent</button><output id="comparison"></output><label>Coach notes<textarea id="notes" rows="4"></textarea></label><button id="save">Save review locally</button><button id="export">Export saved history (JSON)</button><button id="clear">Delete saved reviews</button><output id="saved"></output></section></main><script type="module">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101412"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><title>LiftVector</title><style>*{box-sizing:border-box}body{background:#101412;color:#e8ece9;font:16px system-ui;margin:0}main{max-width:850px;margin:auto;padding:20px}h1{color:#a6ef00;margin-bottom:0}small{color:#aeb8b0}section{background:#1b221e;border:1px solid #344038;border-radius:14px;padding:16px;margin:16px 0}button,select,input{font:inherit;color:inherit;background:#29352d;border:1px solid #536357;border-radius:8px;padding:10px;margin:4px}button{cursor:pointer}button.primary{background:#a6ef00;color:#101412;font-weight:bold}button:disabled{opacity:.4}video,canvas{width:100%;display:block}#stage{position:relative}#overlay{position:absolute;inset:0;height:100%;pointer-events:none}label{display:block;margin:8px 0}#seek{width:95%}p{line-height:1.5}output{display:block;white-space:pre-wrap}input[type=file]{display:block;width:100%;max-width:100%;min-width:0;margin:6px 0}input,select,button{max-width:100%}main{padding:14px}section{min-width:0;overflow-wrap:anywhere}h2{font-size:1.25rem}h3,h4{margin:.5em 0}.finding,.rep{padding:12px;border:1px solid #465344;border-radius:10px;margin:10px 0}.finding{border-left:4px solid #f6bf63}.muted{color:#b9c4bb;font-size:.9rem}progress{width:100%;accent-color:#a6ef00}.wide{width:100%;margin:0;padding:15px}.finding p,.rep p{margin:8px 0}textarea{width:100%;background:#101412;color:white;padding:10px;border-radius:8px}main{width:100%;min-width:0}section, label, #stage, #report{max-width:100%;min-width:0}label input:not([type=file]),label select{display:block;width:100%;margin:6px 0}button{white-space:normal;overflow-wrap:anywhere;max-width:100%;margin:4px 0}input[type=range]{max-width:100%;margin:8px 0}input[type=file]{width:100%;font-size:14px;padding:8px}video{height:auto}#overlay{height:100%}#overlay.selecting{pointer-events:auto;touch-action:manipulation}output,p,small{overflow-wrap:anywhere} @media(max-width:480px){main{padding:10px}section{padding:12px}#track,#mark,#pickAthlete{width:100%}} </style></head><body><main><h1>LiftVector</h1><small>1.0.6 • Squat analysis prototype</small><section><label>Athlete <input id="athlete" placeholder="Name or initials"></label><label>Load (lb) <input id="load" type="number" min="0"></label><details><summary>Advanced camera settings</summary><label>Camera view <select id="view"><option>Auto</option><option>Side</option><option>Front</option><option>Oblique</option></select></label></details><label>Record or import video <input id="file" type="file" accept="video/*"></label><label>Record with phone camera <input id="capture" type="file" accept="video/*" capture="environment"></label><small>Use a stationary camera, full body visible. Side view: camera perpendicular to lifter. Front view: camera centered. Obtain permission before recording.</small></section><section><div id="stage"><video id="video" playsinline controls preload="metadata"></video><canvas id="overlay"></canvas></div><input id="seek" type="range" min="0" max="1" step="0.001" value="0"><div><button id="back">− frame step</button><button id="forward">+ frame step</button><select id="fps"><option>30</option><option>60</option><option>120</option><option>240</option></select><select id="speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option><option value="0.125">⅛×</option></select></div><small>Frame steps are approximate, based on selected source FPS.</small><p><button class="primary" id="track">Enable AI pose tracking</button><button id="mark">Measure current frame</button></p><button id="pickAthlete">Select / reselect lifter</button><output id="identity">Automatic lifter selection during analysis. Manual selection is optional.</output><output id="status">Import a video to begin. AI model loads from the internet on first use.</output><output id="measure"></output></section><section id="automatic"><h2>Automatic squat analysis</h2><p>Scan the entire recording for potential technique faults. Best with a short clip of one to three squats.</p><button class="primary wide" id="analyze">Analyze Lift</button><button id="cancelAnalysis" hidden>Cancel analysis</button><progress id="progress" max="1" value="0" hidden></progress><p id="reportStatus" role="status" aria-live="polite">Record or import a squat video, then analyze the entire clip.</p><div id="report"></div><button id="downloadReport" disabled>Download current coaching report</button></section><section><h2>Manual coach review and saved history</h2><p>Capture bottom and early ascent frames from the same side view to compare torso angle and hip/shoulder rise. Measurements are 2D estimates, not competition rulings or diagnoses.</p><button id="bottom">Mark bottom</button><button id="ascent">Mark early ascent</button><output id="comparison"></output><label>Coach notes<textarea id="notes" rows="4"></textarea></label><button id="save">Save review locally</button><button id="export">Export saved history (JSON)</button><button id="clear">Delete saved reviews</button><output id="saved"></output></section></main><script type="module">
 const $=id=>document.getElementById(id),v=$('video'),c=$('overlay'),ctx=c.getContext('2d');let url,model,pose=null,active=false,busy=false,last=-1,marks={};
 
-let manualAnchor=false, timeline=[], anchor=null, previous=null, candidates=[], selecting=false;
-function resetIdentity(){manualAnchor=false;timeline=[];anchor=null;previous=null;candidates=[];selecting=false;c.classList.remove('selecting');$('identity').textContent='Automatic lifter selection during analysis. Manual selection is optional.';}
+let manualAnchor=false, timeline=[], anchor=null, previous=null, candidates=[], selecting=false, seed=null, livePose=null, liveTime=null;
+function resetIdentity(){manualAnchor=false;timeline=[];anchor=null;previous=null;seed=null;livePose=null;liveTime=null;candidates=[];selecting=false;c.classList.remove('selecting');$('identity').textContent='Automatic lifter selection during analysis. Manual selection is optional.';}
 function signature(p){let pts=[11,12,23,24].map(i=>p[i]).filter(q=>q&&q.visibility>.45);if(pts.length<3)return null;let x=pts.reduce((a,q)=>a+q.x,0)/pts.length,y=pts.reduce((a,q)=>a+q.y,0)/pts.length;let scale=Math.max(.035,Math.hypot(p[11].x-p[23].x,p[11].y-p[23].y),Math.hypot(p[12].x-p[24].x,p[12].y-p[24].y));return {x,y,scale};}
 function matchCost(a,b){return Math.hypot(a.x-b.x,(a.y-b.y)*.65)+.10*Math.abs(Math.log(a.scale/b.scale));}
-function associate(tracks,detections,j,t){let pairs=[];for(let k=0;k<tracks.length;k++){let tr=tracks[k];if(j-tr.lastIndex>5)continue;for(let d=0;d<detections.length;d++){let cost=matchCost(tr.last,detections[d].s);if(cost<.11)pairs.push({k,d,cost});}}pairs.sort((a,b)=>a.cost-b.cost);let usedT=new Set(),usedD=new Set();for(let p of pairs){if(usedT.has(p.k)||usedD.has(p.d))continue;if(pairs.some(q=>q!==p&&(q.k===p.k||q.d===p.d)&&Math.abs(q.cost-p.cost)<.018))continue;let tr=tracks[p.k],det=detections[p.d];tr.last=det.s;tr.lastIndex=j;tr.frames.push({...det,t});usedT.add(p.k);usedD.add(p.d);}detections.forEach((det,d)=>{if(!usedD.has(d))tracks.push({last:det.s,lastIndex:j,frames:[{...det,t}]});});}
-function motionScore(tr,count){let f=tr.frames;if(f.length<Math.max(8,count*.40))return 0;let best=0;for(let side of ['left','right']){let a=f.map(x=>x.m[side]).filter(Boolean);if(a.length<Math.max(8,count*.32))continue;let scale=med(a.map(x=>x.leg));if(!(scale>.06))continue;let depth=a.map(x=>(x.hip-x.ankle)/scale),knee=a.map(x=>x.kneeAngle);let span=quant(depth,.9)-quant(depth,.1),bend=quant(knee,.9)-quant(knee,.1);if(span<.14||bend<18)continue;let bottom=depth.indexOf(Math.max(...depth));if(bottom<2||bottom>a.length-3)continue;let down=depth[bottom]-quant(depth.slice(0,bottom),.2),up=depth[bottom]-quant(depth.slice(bottom+1),.2);if(Math.min(down,up)<.12)continue;let ankle=a.map(x=>x.ankle),drift=(quant(ankle,.9)-quant(ankle,.1))/scale;let score=Math.min(down,up)*Math.min(bend/65,1.5)*Math.sqrt(a.length/count)/(1+4*drift);best=Math.max(best,score);}return best;}
-function choosePose(list){let options=list.map(p=>({p,s:signature(p)})).filter(o=>o.s);if(!options.length)return null;if(timeline.length&&!manualAnchor){let nearest=timeline.reduce((a,b)=>Math.abs(b.t-v.currentTime)<Math.abs(a.t-v.currentTime)?b:a);if(Math.abs(nearest.t-v.currentTime)>.45)return null;let ranked=options.map(o=>({...o,d:matchCost(o.s,nearest.s)})).sort((a,b)=>a.d-b.d);return ranked[0].d<.12&&(!ranked[1]||ranked[1].d-ranked[0].d>.025)?ranked[0].p:null;}if(!anchor){$('identity').textContent='Press Analyze Lift to identify the athlete, or select manually.';return null;}let ref=previous||anchor;let ranked=options.map(o=>({...o,d:Math.hypot(o.s.x-ref.x,(o.s.y-ref.y)*.6)+.12*Math.abs(Math.log(o.s.scale/ref.scale))+.35*Math.abs(o.s.x-anchor.x)})).sort((a,b)=>a.d-b.d);let best=ranked[0];if(best.d>.14||Math.abs(best.s.x-anchor.x)>.20||(ranked[1]&&ranked[1].d-best.d<.035))return null;previous=best.s;return best.p;}
+// Compare anatomically corresponding landmarks, not just torso center.
+const core=[0,11,12,23,24,25,26,27,28];
+function poseDistance(a,b){
+ if(!a||!b)return Infinity;
+ let ds=core.filter(i=>a[i]&&b[i]&&a[i].visibility>.45&&b[i].visibility>.45).map(i=>Math.hypot((a[i].x-b[i].x)*v.videoWidth/v.videoHeight,a[i].y-b[i].y));
+ return ds.length>=3?med(ds):Infinity;
+}
+function candidateFor(list,ref,dt,initial){
+ if(!ref)return null;let refSig=signature(ref);if(!refSig)return null;
+ let ranked=list.map(p=>({p,s:signature(p)})).filter(o=>o.s).map(o=>({...o,d:poseDistance(o.p,ref)+.28*matchCost(o.s,refSig)+.10*Math.abs(Math.log(o.s.scale/refSig.scale))})).sort((a,b)=>a.d-b.d);
+ let best=ranked[0],limit=.055+Math.min(.055,Math.abs(dt)*.06);
+ if(!best||best.d>limit||Math.abs(Math.log(best.s.scale/refSig.scale))>.55)return null;
+ if(ranked[1]&&ranked[1].d-best.d<.010&&poseDistance(ranked[1].p,best.p)>.035)return null;
+ if(initial&&Math.abs(best.s.x-initial.x)>.32)return null;
+ return best.p;
+}
+function buildManualTrack(rows){
+ let result=rows.map(r=>({t:r.t,p:null}));let idx=rows.reduce((a,r,i)=>Math.abs(r.t-seed.t)<Math.abs(rows[a].t-seed.t)?i:a,0);
+ let first=candidateFor(rows[idx].poses,seed.p,Math.abs(rows[idx].t-seed.t),anchor);
+ if(!first)return result;
+ result[idx].p=first;
+ for(let dir of [-1,1]){
+  let prev=first,pt=rows[idx].t;
+  for(let i=idx+dir;i>=0&&i<rows.length;i+=dir){
+   const r=rows[i],dt=Math.abs(r.t-pt);
+   if(dt>1.0)break; // do not silently reacquire a different person across a long occlusion
+   let p=candidateFor(r.poses,prev,dt,anchor);
+   if(p){result[i].p=p;prev=p;pt=r.t;}
+  }
+ }
+ return result;
+}
+function smoothTimeline(rows){
+ return rows.map((r,i)=>{
+  if(!r.p)return {...r,p:null};
+  const nearby=rows.slice(Math.max(0,i-2),i+3).filter(q=>q.p&&Math.abs(q.t-r.t)<=.26&&poseDistance(q.p,r.p)<.085);
+  const p=r.p.map((q,j)=>{
+   if(!q||q.visibility<.45)return q;
+   const good=nearby.map(k=>k.p[j]).filter(o=>o&&o.visibility>.55);
+   if(good.length<2)return {...q,visibility:0};
+   const x=med(good.map(o=>o.x)),y=med(good.map(o=>o.y));
+   if(Math.hypot((x-q.x)*v.videoWidth/v.videoHeight,y-q.y)>.10)return {...q,visibility:0};
+   return {...q,x:.78*x+.22*q.x,y:.78*y+.22*q.y};
+  });return {...r,p};
+ });
+}
+function choosePose(list){
+ if(timeline.length){
+  let t=v.currentTime,i=timeline.findIndex(r=>r.t>=t);
+  if(i<0)i=timeline.length-1;
+  let a=timeline[Math.max(0,i-1)],b=timeline[i],n=Math.abs(a.t-t)<Math.abs(b.t-t)?a:b;
+  if(!n.p||Math.abs(n.t-t)>.17)return null;
+  if(a===b||!a.p||!b.p||b.t-a.t>.22||t<a.t||t>b.t||poseDistance(a.p,b.p)>.07)return n.p;
+  let u=(t-a.t)/(b.t-a.t);
+  return a.p.map((q,j)=>{let r=b.p[j];return q&&r?{...q,x:q.x+(r.x-q.x)*u,y:q.y+(r.y-q.y)*u,visibility:Math.min(q.visibility,r.visibility)}:q;});
+ }
+ if(!seed){$('identity').textContent='Press Analyze Lift to identify the athlete, or select manually.';return null;}
+ let dt=liveTime===null?0:v.currentTime-liveTime;
+ let ref=livePose&&Math.abs(dt)<.5?livePose:seed.p;
+ if(Math.abs(dt)>=.5&&Math.abs(v.currentTime-seed.t)>.5){$('identity').textContent='Run Analyze Lift to track the selected athlete throughout the clip.';return null;}
+ let raw=candidateFor(list,ref,dt,anchor);
+ if(!raw)return null;
+ let p=raw.map((q,i)=>{let o=livePose?.[i];if(!o||q.visibility<.55||o.visibility<.55||Math.abs(dt)>.3)return q;let d=Math.hypot((q.x-o.x)*v.videoWidth/v.videoHeight,q.y-o.y);return d>.10?{...q,visibility:0}:{...q,x:.55*q.x+.45*o.x,y:.55*q.y+.45*o.y};});
+ livePose=raw;liveTime=v.currentTime;return p;
+}
 function showCandidates(){ctx.clearRect(0,0,c.width,c.height);for(const [i,p] of candidates.entries()){let a=signature(p);if(!a)continue;ctx.strokeStyle='#a6ef00';ctx.lineWidth=Math.max(3,c.width/150);ctx.beginPath();ctx.arc(a.x*c.width,a.y*c.height,Math.max(20,c.width*.045),0,Math.PI*2);ctx.stroke();ctx.fillStyle='#a6ef00';ctx.font=`bold ${Math.max(18,c.width*.035)}px sans-serif`;ctx.fillText(String(i+1),a.x*c.width+12,a.y*c.height);}}
 $('pickAthlete').onclick=async()=>{if(analyzing||busy)return;if(v.readyState<2){$('identity').textContent='Load a video first.';return;}v.pause();busy=true;try{await ensureModel();candidates=model.detect(v).landmarks||[];selecting=true;c.classList.add('selecting');showCandidates();$('identity').textContent=candidates.length?'Tap the green circle on the lifter’s torso.':'No person detected. Seek to a clearer frame and try again.';}catch(e){$('identity').textContent=e.message;}finally{busy=false;}};
-c.addEventListener('click',e=>{if(!selecting)return;let r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;let ranked=candidates.map(p=>({p,s:signature(p)})).filter(o=>o.s).sort((a,b)=>Math.hypot(a.s.x-x,a.s.y-y)-Math.hypot(b.s.x-x,b.s.y-y));if(!ranked.length)return;manualAnchor=true;timeline=[];anchor=ranked[0].s;previous=anchor;pose=ranked[0].p;selecting=false;c.classList.remove('selecting');active=true;last=v.currentTime;$('track').textContent='Disable AI tracking';$('identity').textContent='Lifter selected. Tracking uses position and torso size; review any uncertain frames.';draw();});
+c.addEventListener('click',e=>{if(!selecting)return;let r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;let ranked=candidates.map(p=>({p,s:signature(p)})).filter(o=>o.s).sort((a,b)=>Math.hypot(a.s.x-x,a.s.y-y)-Math.hypot(b.s.x-x,b.s.y-y));if(!ranked.length||Math.hypot(ranked[0].s.x-x,ranked[0].s.y-y)>.13){$('identity').textContent='Tap a green circle directly on the lifter.';return;}uiReset();manualAnchor=true;timeline=[];anchor=ranked[0].s;previous=anchor;seed={t:v.currentTime,p:ranked[0].p};livePose=seed.p;liveTime=seed.t;pose=seed.p;selecting=false;c.classList.remove('selecting');active=true;last=v.currentTime;$('track').textContent='Disable AI tracking';$('identity').textContent='Lifter locked at this frame. Press Analyze Lift to track forward and backward through the entire recording.';draw();});
 
-function load(f){if(!f||analyzing)return;v.pause();resetIdentity();uiReset();$('notes').value=''; if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);v.src=url;pose=null;marks={};last=-1;ctx.clearRect(0,0,c.width,c.height);$('measure').textContent='';$('comparison').textContent='';$('status').textContent='Video loaded. Enable tracking or review manually.'}for(const id of ['file','capture'])$(id).onchange=e=>load(e.target.files[0]);v.onloadedmetadata=()=>{$('seek').max=v.duration;c.width=v.videoWidth;c.height=v.videoHeight};v.ontimeupdate=()=>{$('seek').value=v.currentTime};$('seek').oninput=e=>{v.currentTime=+e.target.value};$('speed').onchange=e=>v.playbackRate=+e.target.value;for(const [id,dir] of [['back',-1],['forward',1]])$(id).onclick=()=>{v.pause();if(Number.isFinite(v.duration))v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+dir/+$('fps').value))};
+function load(f){if(!f||analyzing)return;v.pause();resetIdentity();uiReset();$('notes').value=''; if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(f);v.src=url;pose=null;marks={};last=-1;ctx.clearRect(0,0,c.width,c.height);$('measure').textContent='';$('comparison').textContent='';$('status').textContent='Video loaded. Enable tracking or review manually.'}for(const id of ['file','capture'])$(id).onchange=e=>load(e.target.files[0]);v.onloadedmetadata=()=>{$('seek').max=v.duration;c.width=v.videoWidth;c.height=v.videoHeight};v.ontimeupdate=()=>{$('seek').value=v.currentTime};v.addEventListener('seeking',()=>{if(!analyzing){pose=null;draw();last=-1}});$('seek').oninput=e=>{v.currentTime=+e.target.value};$('speed').onchange=e=>v.playbackRate=+e.target.value;for(const [id,dir] of [['back',-1],['forward',1]])$(id).onclick=()=>{v.pause();if(Number.isFinite(v.duration))v.currentTime=Math.max(0,Math.min(v.duration,v.currentTime+dir/+$('fps').value))};
 $('track').onclick=async()=>{if(analyzing)return;if(active){active=false;pose=null;ctx.clearRect(0,0,c.width,c.height);$('track').textContent='Enable AI pose tracking';return}if(busy)return;busy=true;try{$('status').textContent='Loading pose model…';await ensureModel();active=true;last=-1;$('track').textContent='Disable AI tracking';$('status').textContent='Tracking enabled. Pause to inspect a frame.'}catch(e){$('status').textContent='AI could not load: '+e.message+'. Manual video review remains available.'}finally{busy=false}};
 const edges=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28],[27,31],[28,32]];const good=p=>p&&(p.visibility??0)>.65;function draw(){ctx.clearRect(0,0,c.width,c.height);if(!pose)return;ctx.strokeStyle='#a6ef00';ctx.fillStyle='#a6ef00';ctx.lineWidth=Math.max(2,c.width/250);for(const [a,b] of edges){if(!good(pose[a])||!good(pose[b]))continue;ctx.beginPath();ctx.moveTo(pose[a].x*c.width,pose[a].y*c.height);ctx.lineTo(pose[b].x*c.width,pose[b].y*c.height);ctx.stroke()}for(const p of pose){if(!good(p))continue;ctx.beginPath();ctx.arc(p.x*c.width,p.y*c.height,Math.max(3,c.width/180),0,Math.PI*2);ctx.fill()}}
-function loop(){if(!selecting&&!analyzing&&active&&model&&v.readyState>=2&&!v.seeking&&v.currentTime!==last){last=v.currentTime;try{pose=choosePose(model.detect(v).landmarks||[]);draw()}catch(e){pose=null;draw();$('status').textContent='Tracking error: '+e.message}}requestAnimationFrame(loop)}function metrics(){if(!pose||v.seeking||last!==v.currentTime)return null;let side=[11,23,25,27].every(i=>good(pose[i]))?[11,23,25,27]:[12,24,26,28];if(!side.every(i=>good(pose[i])))return null;let [s,h,k,a]=side.map(i=>({x:pose[i].x*c.width,y:pose[i].y*c.height}));let angle=(a,b,d)=>{let x=a.x-b.x,y=a.y-b.y,u=d.x-b.x,w=d.y-b.y;return Math.acos(Math.max(-1,Math.min(1,(x*u+y*w)/(Math.hypot(x,y)*Math.hypot(u,w)))))*180/Math.PI};return {time:v.currentTime,torso:Math.atan2(Math.abs(s.x-h.x),h.y-s.y)*180/Math.PI,knee:angle(h,k,a),hip:h.y/c.height,shoulder:s.y/c.height,side:side[0]}}$('mark').onclick=()=>{v.pause();let m=metrics();$('measure').textContent=$('view').value!=='Side'?'Side-view angles require a side recording.':m?`Time ${m.time.toFixed(2)} s • Torso lean ${m.torso.toFixed(1)}° from vertical • Knee angle ${m.knee.toFixed(1)}°`:'No reliable pose for this frame. Enable AI and wait for tracking.'};for(const id of ['bottom','ascent'])$(id).onclick=()=>{v.pause();if($('view').value!=='Side'){ $('comparison').textContent='Use side view for this comparison.';return}let m=metrics();if(!m){$('comparison').textContent='No reliable pose for this frame.';return}marks[id]=m;$('save').disabled=false;let b=marks.bottom,a=marks.ascent;$('comparison').textContent=id+' marked at '+m.time.toFixed(2)+' s';if(b&&a){if(a.time<=b.time||a.side!==b.side){$('comparison').textContent='Choose a later ascent frame with the same visible body side.';return}let diff=(b.hip-a.hip)-(b.shoulder-a.shoulder);$('comparison').textContent=`Torso lean: ${b.torso.toFixed(1)}° → ${a.torso.toFixed(1)}°. Hip rise minus shoulder rise: ${(diff*100).toFixed(1)}% of frame height. ${diff>.015&&a.torso>b.torso+5?'Possible hip shoot: review manually.':'No strong hip-shoot signal at selected frames.'} Experimental thresholds; not validated.`}};
+function loop(){if(!selecting&&!analyzing&&active&&model&&v.readyState>=2&&!v.seeking&&v.currentTime!==last){last=v.currentTime;try{pose=choosePose(timeline.length?[]:model.detect(v).landmarks||[]);draw()}catch(e){pose=null;draw();$('status').textContent='Tracking error: '+e.message}}requestAnimationFrame(loop)}function metrics(){if(!pose||v.seeking||last!==v.currentTime)return null;let side=[11,23,25,27].every(i=>good(pose[i]))?[11,23,25,27]:[12,24,26,28];if(!side.every(i=>good(pose[i])))return null;let [s,h,k,a]=side.map(i=>({x:pose[i].x*c.width,y:pose[i].y*c.height}));let angle=(a,b,d)=>{let x=a.x-b.x,y=a.y-b.y,u=d.x-b.x,w=d.y-b.y;return Math.acos(Math.max(-1,Math.min(1,(x*u+y*w)/(Math.hypot(x,y)*Math.hypot(u,w)))))*180/Math.PI};return {time:v.currentTime,torso:Math.atan2(Math.abs(s.x-h.x),h.y-s.y)*180/Math.PI,knee:angle(h,k,a),hip:h.y/c.height,shoulder:s.y/c.height,side:side[0]}}$('mark').onclick=()=>{v.pause();let m=metrics();$('measure').textContent=$('view').value!=='Side'?'Side-view angles require a side recording.':m?`Time ${m.time.toFixed(2)} s • Torso lean ${m.torso.toFixed(1)}° from vertical • Knee angle ${m.knee.toFixed(1)}°`:'No reliable pose for this frame. Enable AI and wait for tracking.'};for(const id of ['bottom','ascent'])$(id).onclick=()=>{v.pause();if($('view').value!=='Side'){ $('comparison').textContent='Use side view for this comparison.';return}let m=metrics();if(!m){$('comparison').textContent='No reliable pose for this frame.';return}marks[id]=m;$('save').disabled=false;let b=marks.bottom,a=marks.ascent;$('comparison').textContent=id+' marked at '+m.time.toFixed(2)+' s';if(b&&a){if(a.time<=b.time||a.side!==b.side){$('comparison').textContent='Choose a later ascent frame with the same visible body side.';return}let diff=(b.hip-a.hip)-(b.shoulder-a.shoulder);$('comparison').textContent=`Torso lean: ${b.torso.toFixed(1)}° → ${a.torso.toFixed(1)}°. Hip rise minus shoulder rise: ${(diff*100).toFixed(1)}% of frame height. ${diff>.015&&a.torso>b.torso+5?'Possible hip shoot: review manually.':'No strong hip-shoot signal at selected frames.'} Experimental thresholds; not validated.`}};
 function records(){try{return JSON.parse(localStorage.getItem('lv-reviews')||'[]')}catch{return []}}function refresh(){$('saved').textContent=records().length+' saved review(s). Videos are not saved.'} $('save').onclick=()=>{if(!report&&!Object.keys(marks).length){$('saved').textContent='Analyze a lift or mark a frame before saving.';return}try{let r=records();r.push({date:new Date().toISOString(),athlete:$('athlete').value,load:$('load').value,view:$('view').value,notes:$('notes').value,report,marks,comparison:$('comparison').textContent});localStorage.setItem('lv-reviews',JSON.stringify(r));refresh()}catch(e){$('saved').textContent='Save failed: '+e.message}};$('export').onclick=()=>{if(!records().length){$('saved').textContent='No saved reviews yet. Analyze a lift, then save the review locally.';return}download(JSON.stringify(records(),null,2),'liftvector-reviews.json','application/json')};$('clear').onclick=()=>{if(confirm('Delete all saved reviews on this device?')){localStorage.removeItem('lv-reviews');refresh()}};refresh();
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const med=a=>{let s=a.filter(Number.isFinite).sort((a,b)=>a-b);return s.length?s[Math.floor(s.length/2)]:NaN};
@@ -33,23 +95,45 @@ function samplePose(raw,t,aspect){
  return {t,left:l,right:r,front, orientation:l&&r? (Math.abs(p[11].x-p[12].x)+Math.abs(p[23].x-p[24].x))/(2*((l.leg+r.leg)/2)):null};
 }
 function analyzeSamples(samples,view,duration){
- const side=(['left','right'].sort((a,b)=>samples.reduce((n,s)=>n+(s[b]?.quality||0)-(s[a]?.quality||0),0))[0]);
+ const sideScore=side=>{
+  let a=samples.map(s=>s[side]).filter(Boolean);if(a.length<samples.length*.55)return 0;
+  let angles=a.map(x=>x.kneeAngle),span=quant(angles,.9)-quant(angles,.1);
+  return a.length*(.4+Math.min(1.5,span/35))*med(a.map(x=>x.quality));
+ };
+ const side=['left','right'].sort((a,b)=>sideScore(b)-sideScore(a))[0];
  const raw=samples.map(s=>s[side]?{t:s.t,...s[side],...(s.front||{}),hip:s[side].hip,ankle:s[side].ankle,leg:s[side].leg}:null);
  const valid=raw.filter(Boolean),coverage=valid.length/Math.max(samples.length,1), report={view,side,sampled:samples.length,coverage,duration,reps:[],findings:[],notes:[]};
  if(valid.length<10||coverage<.6){report.notes.push('Not enough clear tracking to review reliably. Film one athlete with their full body and feet visible, keep the camera steady, and try again.');return report}
  const scale=med(valid.map(s=>s.leg));if(!(scale>.06)){report.notes.push('Body scale could not be estimated. Move the camera closer while keeping the entire athlete in view.');return report}
  const base=quant(valid.map(s=>s.hip-s.ankle),.12);
- const frames=raw.map((s,i)=>s?{...s,depth:med(raw.slice(Math.max(0,i-1),i+2).filter(Boolean).map(x=>(x.hip-x.ankle-base)/scale))}:null);
- const span=quant(frames.filter(Boolean).map(s=>s.depth),.95)-quant(frames.filter(Boolean).map(s=>s.depth),.05);
- if(span<.13){report.notes.push('No clear squat motion was found. Include the standing position, bottom and return to standing in the clip.');return report}
- const threshold=Math.max(.10,span*.28),bottomThreshold=Math.max(.15,span*.60);
- let start=-1,bottom=-1;
+ const frames=raw.map((s,i)=>s?{...s,depth:med(raw.slice(Math.max(0,i-2),i+3).filter(Boolean).map(x=>(x.hip-x.ankle-base)/scale)),bend:med(raw.slice(Math.max(0,i-2),i+3).filter(Boolean).map(x=>x.kneeAngle))}:null);
+ const uprightKnee=quant(valid.map(s=>s.kneeAngle),.8);
+ const threshold=.11,bottomThreshold=.25,standing=.13;
+ let start=-1,bottom=-1,standSince=null,returnSince=null,missing=0,lastStand=null;
  for(let i=0;i<frames.length;i++){
- let f=frames[i];if(!f){if(start>=0&&frames.slice(Math.max(0,i-3),i).every(x=>!x)){start=-1;bottom=-1;}continue}
- if(start<0){if(f.depth>threshold&&i>0&&frames.slice(Math.max(0,i-4),i).some(x=>x&&x.depth<=threshold)){start=i;bottom=i}continue}
+ let f=frames[i];
+ if(!f){if(++missing>2){start=-1;bottom=-1;standSince=null;returnSince=null;lastStand=null;}continue}
+ missing=0;
+ let kneesTall=f.bend>=Math.max(140,uprightKnee-20);
+ if(start<0){
+  if(kneesTall&&(!lastStand||f.depth<=lastStand.depth+threshold)){
+   if(standSince===null)standSince=f.t;
+   if(f.t-standSince>=.23)lastStand=f;
+   continue;
+  }
+  if(lastStand&&f.depth>lastStand.depth+threshold&&f.bend<uprightKnee-12&&f.t-lastStand.t<.9){start=i;bottom=i;returnSince=null;}
+  else if(lastStand&&f.t-lastStand.t>=.9){standSince=null;lastStand=null;}
+  else if(!lastStand&&!kneesTall)standSince=null;
+  continue;
+ }
+ let tall=kneesTall&&lastStand&&f.depth<=lastStand.depth+standing;
  if(f.depth>frames[bottom].depth)bottom=i;
- if(f.depth<=threshold){
- if(frames[bottom].depth>=bottomThreshold&&frames[bottom].t-frames[start].t>=.12&&f.t-frames[bottom].t>=.15){
+ if(tall){if(returnSince===null)returnSince=f.t;}else{returnSince=null;}
+ if(returnSince!==null&&f.t-returnSince>=.24){
+ let b0=frames[bottom],before=lastStand;
+ let nearBottom=frames.slice(Math.max(start,bottom-2),Math.min(i+1,bottom+3)).filter(x=>x&&x.depth>=(before?.depth??0)+bottomThreshold*.87&&x.bend<=uprightKnee-35);
+ let feet=before&&Math.abs(b0.ankle-before.ankle)/scale<.20;
+ if(before&&feet&&b0.depth-before.depth>=bottomThreshold&&b0.bend<=uprightKnee-38&&nearBottom.length>=2&&b0.t-before.t>=.32&&returnSince-b0.t>=.32&&f.t-before.t>=.85){
  const b=frames[bottom], rep={start:frames[start].t,bottom:b.t,end:f.t,metrics:{}},i0=bottom;
  const add=(name,detail,cause,fix,t)=>report.findings.push({name,detail,cause,fix,t,rep:report.reps.length+1});
  if(view==='Side'||view==='Oblique'){
@@ -68,7 +152,7 @@ function analyzeSamples(samples,view,duration){
  }
  report.reps.push(rep);
  }
- start=-1;bottom=-1;
+ start=-1;bottom=-1;standSince=returnSince;returnSince=null;lastStand=f;
  }
  }
  if(!report.reps.length){const b=frames.filter(Boolean).sort((a,z)=>z.depth-a.depth)[0];if(b){report.partial={t:b.t,knee:Math.round(b.kneeAngle),torso:Math.round(b.torso)};report.notes.push('Deepest observed position is available below; a complete repetition was not verified.');}}
@@ -85,10 +169,11 @@ function node(tag,txt,cls){const e=document.createElement(tag);e.textContent=txt
 function timestamp(t){return Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')}
 function renderReport(r){
  const el=$('report');el.replaceChildren();el.append(node('h3',r.reps.length?'Squat review':'Partial squat review'),node('p',r.view+' view • '+r.reps.length+' complete rep(s) • '+Math.round(r.coverage*100)+'% usable sampled frames.','muted'));
+ if(r.partial){el.append(node('p','Deepest observed frame: '+timestamp(r.partial.t)+' • projected knee angle '+r.partial.knee+'°'));let jump=node('button','View deepest frame');jump.onclick=()=>{v.pause();v.currentTime=r.partial.t};el.append(jump)}
  if(r.reps.length){
   el.append(node('h4',r.findings.length?r.findings.length+' potential technique finding(s)':'No strong technique flags in sampled frames'));
   if(!r.findings.length)el.append(node('p','Review the video manually; limits in tracking may hide faults.'));
-  if(r.partial){el.append(node('p','Deepest observed frame: '+timestamp(r.partial.t)+' • projected knee angle '+r.partial.knee+'° • projected torso angle '+r.partial.torso+'°.'));let jump=node('button','View deepest frame');jump.onclick=()=>{v.pause();v.currentTime=r.partial.t;v.scrollIntoView({block:'center'})};el.append(jump);}
+
  for(const f of r.findings){let article=node('article','','finding');article.append(node('h4',f.name),node('p','Rep '+f.rep+' • '+timestamp(f.t)+' — '+f.detail),node('p','Possible causes: '+f.cause),node('p','Coaching suggestion: '+f.fix));let jump=node('button','Review at '+timestamp(f.t));jump.onclick=()=>{v.pause();v.currentTime=f.t;v.scrollIntoView({behavior:'smooth',block:'center'})};article.append(jump);el.append(article);}
   el.append(node('h4','Rep measurements'));
   for(let i=0;i<r.reps.length;i++){let x=r.reps[i];let summary=r.view!=='Front'?'Estimated knee angle '+x.metrics.knee+'°, torso lean '+x.metrics.torso+'°'+(Number.isFinite(x.metrics.leanIncrease)?', early-ascent lean increase '+x.metrics.leanIncrease+'°':''):Number.isFinite(x.metrics.kneeSpacingChange)?'Projected knee-spacing change '+x.metrics.kneeSpacingChange+' percentage points of ankle spacing':'Knee spacing not reliably measured';let block=node('article','','rep');block.append(node('strong','Rep '+(i+1)+' • bottom '+timestamp(x.bottom)),node('p',summary));let jump=node('button','View bottom');jump.onclick=()=>{v.pause();v.currentTime=x.bottom;v.scrollIntoView({behavior:'smooth',block:'center'})};block.append(jump);el.append(block)}
@@ -109,31 +194,49 @@ $('analyze').onclick=async()=>{
  if(selecting){$('reportStatus').textContent='Tap the lifter’s torso first.';return;}if(!manualAnchor){anchor=null;timeline=[];}previous=anchor;const before=v.currentTime,previousActive=active;let view=$('view').value;v.pause();active=false;cancelled=false;marks={};$('comparison').textContent='';uiReset();lock(true);$('progress').value=0;
  try{
  $('reportStatus').textContent='Loading AI pose model…';await ensureModel();if(cancelled)throw new Error('Analysis cancelled.');
- const end=Math.max(0,v.duration-.035),n=Math.min(300,Math.max(16,Math.ceil(end*10))),samples=[];
- if(!manualAnchor){
- anchor=null;previous=null;timeline=[];let tracks=[],count=Math.min(100,Math.max(24,Math.ceil(end*6)));
- for(let j=0;j<count;j++){
- if(cancelled)throw new Error('Analysis cancelled.');await seekTo(end*j/(count-1));
- let detections=(model.detect(v).landmarks||[]).map(p=>({s:signature(p),m:samplePose(p,v.currentTime,v.videoWidth/v.videoHeight)})).filter(x=>x.s);
- associate(tracks,detections,j,v.currentTime);
- $('progress').value=.4*(j+1)/count;$('reportStatus').textContent='Identifying lifter: '+(j+1)+' / '+count+' frames…';await new Promise(r=>setTimeout(r,0));
- }
- let ranked=tracks.map(x=>({...x,score:motionScore(x,count)})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score);
- if(!ranked.length||(ranked[1]&&ranked[1].score>ranked[0].score*.72))throw new Error('Cannot confidently distinguish lifter from spotters. Pause on a clear frame, select the lifter, then analyze again. No coaching report was generated.');
- timeline=ranked[0].frames;anchor=timeline[0].s;previous=anchor;$('identity').textContent='Automatic lifter candidate selected from repeated hip and knee movement. Verify the green overlay.';
- }
-
+ const end=Math.max(0,v.duration-.035),n=Math.min(480,Math.max(16,Math.ceil(end*8))),samples=[],rows=[];
  for(let i=0;i<n;i++){
   if(cancelled)throw new Error('Analysis cancelled.');
-  let t=end*i/(n-1);await seekTo(t);if(cancelled)throw new Error('Analysis cancelled.');
-  const r=model.detect(v);pose=choosePose(r.landmarks||[]);draw();samples.push(samplePose(pose,v.currentTime,v.videoWidth/v.videoHeight));$('progress').value=(manualAnchor?0:.4)+(manualAnchor?1:.6)*(i+1)/n;$('reportStatus').textContent='Analyzing '+(i+1)+' / '+n+' sampled frames ('+Math.round((i+1)/n*100)+'%)…';await new Promise(r=>setTimeout(r,0));
+  await seekTo(end*i/(n-1));if(cancelled)throw new Error('Analysis cancelled.');
+  const poses=model.detect(v).landmarks||[];
+  rows.push({t:v.currentTime,poses});
+  $('progress').value=.85*(i+1)/n;$('reportStatus').textContent='Scanning '+(i+1)+' / '+n+' frames…';await new Promise(r=>setTimeout(r,0));
  }
+ let selected;
+ if(manualAnchor&&seed){selected=buildManualTrack(rows);}
+ else{
+  let ranked=[];
+  for(let fraction of [.18,.36,.55,.72,.84]){
+   let row=rows[Math.round((rows.length-1)*fraction)];
+   for(let p of row.poses){
+    let sig=signature(p);if(!sig)continue;
+    seed={p,t:row.t};anchor=sig;
+    let track=buildManualTrack(rows),smooth=smoothTimeline(track),smp=smooth.map(r=>samplePose(r.p,r.t,v.videoWidth/v.videoHeight));
+    let trial=analyzeSamples(smp,'Oblique',v.duration);
+    if(!trial.reps.length||trial.coverage<.60)continue;
+    let score=trial.coverage;
+    let same=ranked.findIndex(q=>{
+     let d=track.map((r,i)=>r.p&&q.track[i].p?poseDistance(r.p,q.track[i].p):NaN).filter(Number.isFinite);
+     return d.length>rows.length*.5&&med(d)<.035;
+    });
+    let item={track,seed,anchor,score};
+    if(same<0)ranked.push(item);else if(score>ranked[same].score)ranked[same]=item;
+   }
+  }
+  ranked.sort((a,b)=>b.score-a.score);
+  if(!ranked.length||(ranked[1]&&ranked[1].score>ranked[0].score*.75))throw new Error('Cannot confidently distinguish lifter from spotters. Pause on a clear standing frame, select the lifter, then analyze again.');
+  seed=ranked[0].seed;anchor=ranked[0].anchor;selected=ranked[0].track;
+ }
+ timeline=smoothTimeline(selected);
+ $('identity').textContent=manualAnchor?'Selected lifter locked. Uncertain joints are hidden instead of jumping to another person.':'Automatic lifter candidate locked. Confirm the overlay or select the lifter manually.';
+ for(let r of timeline)samples.push(samplePose(r.p,r.t,v.videoWidth/v.videoHeight));
+ $('progress').value=1;
  if(view==='Auto'){let a=samples.map(x=>x.orientation).filter(Number.isFinite);let q=med(a);view=!Number.isFinite(q)?'Oblique':q>.42?'Front':q<.18?'Side':'Oblique';} report=analyzeSamples(samples,view,v.duration);report.notes.push('Camera orientation is an estimate when Auto is selected. Oblique measurements are projected, not true joint angles.');if(report.coverage<.8)report.notes.push('Some frames could not be confidently assigned to the selected lifter. Select the athlete on a clear frame and retry if needed.');report.athlete=$('athlete').value;report.load=$('load').value;report.date=new Date().toISOString();renderReport(report);$('reportStatus').textContent='Analysis complete. Review findings below.';await seekTo(report.reps[0]?.bottom??before);previous=anchor;
  }catch(e){$('reportStatus').textContent=e.message||'Analysis failed. Try a short MP4 video.';try{await seekTo(before)}catch{}}
  finally{active=!!model&&(previousActive||!!report);$('track').textContent=active?'Disable AI tracking':'Enable AI pose tracking';last=-1;lock(false);if(active)$('status').textContent='Tracking enabled. Pause to inspect a frame.';if(!active){pose=null;draw()}}
 };
 $('cancelAnalysis').onclick=()=>{cancelled=true;$('reportStatus').textContent='Stopping analysis…'};
-function reportText(r){return ['LiftVector 1.0.5 — Squat review','Athlete: '+(r.athlete||'Not entered'),'Load (lb): '+(r.load||'Not entered'),'Camera: '+r.view,'Complete reps: '+r.reps.length,'Usable sampled frames: '+Math.round(r.coverage*100)+'%',...r.findings.flatMap(f=>['','Rep '+f.rep+' • '+timestamp(f.t)+' — '+f.name,f.detail,'Possible causes: '+f.cause,'Coaching suggestion: '+f.fix]),...r.reps.map((x,i)=>'Rep '+(i+1)+' bottom '+timestamp(x.bottom)+': '+JSON.stringify(x.metrics)),...r.notes,'','Coach notes: '+$('notes').value].join('\n')}
+function reportText(r){return ['LiftVector 1.0.6 — Squat review','Athlete: '+(r.athlete||'Not entered'),'Load (lb): '+(r.load||'Not entered'),'Camera: '+r.view,'Complete reps: '+r.reps.length,'Usable sampled frames: '+Math.round(r.coverage*100)+'%',...r.findings.flatMap(f=>['','Rep '+f.rep+' • '+timestamp(f.t)+' — '+f.name,f.detail,'Possible causes: '+f.cause,'Coaching suggestion: '+f.fix]),...r.reps.map((x,i)=>'Rep '+(i+1)+' bottom '+timestamp(x.bottom)+': '+JSON.stringify(x.metrics)),...r.notes,'','Coach notes: '+$('notes').value].join('\n')}
 function download(content,name,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $('downloadReport').onclick=()=>{if(report)download(reportText(report),'LiftVector-squat-review.txt','text/plain')};
 
